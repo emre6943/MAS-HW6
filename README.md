@@ -13,7 +13,9 @@ costs `k = 0.3`.
 | `stopping/env.py` | Scalar simulator (adapted from the course starter notebook) |
 | `stopping/evaluation.py` | Common-random-number evaluation paths and `evaluate_policy` |
 | `stopping/dp.py` | Exact backward induction, optimal thresholds, DP-optimal policy |
+| `stopping/policies.py` | Handcrafted time-independent threshold rules and the grid search |
 | `scripts/q1_optimum.py` | Question 1: thresholds table, CSV, figure, Monte Carlo check |
+| `scripts/q2_handcrafted.py` | Question 2: tune regime thresholds, compare rules with the optimum |
 | `tests/` | Simulator, evaluation and DP tests |
 | `results/`, `figures/` | Generated outputs |
 
@@ -28,7 +30,9 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run pytest
 uv run python scripts/q1_optimum.py
+uv run python scripts/q2_handcrafted.py
 ```
 
 `scripts/q1_optimum.py` writes `results/q1_thresholds.csv` and
-`figures/q1_thresholds.{pdf,png}`.
+`figures/q1_thresholds.{pdf,png}`; `scripts/q2_handcrafted.py` writes
+`results/q2_policies.csv` and `figures/q2_grid.{pdf,png}`.

@@ -67,6 +67,35 @@ def solve(
     return DPSolution(continuation, thresholds, expected_value, j_star)
 
 
+def exact_threshold_value(
+    thresholds: NDArray[np.int64],
+    k: float = K,
+    transition: NDArray[np.float64] = P_Z,
+    p_offer: NDArray[np.float64] = P_OFFER,
+    initial_z: NDArray[np.float64] = INITIAL_Z,
+) -> float:
+    """Exact J of the rule "accept iff x >= thresholds[t, z]", always accepting at t = 0.
+
+    Same backward pass as `solve`, with the policy fixed instead of maximised:
+    E[V_t | z] = E[X; X >= theta] + Pr(X < theta) * c_t(z), where for a geometric X
+    Pr(X >= theta) = q^(theta-1) and E[X; X >= theta] = q^(theta-1) (theta - 1 + 1/p).
+    """
+    if thresholds.ndim != 2 or thresholds.shape[1] != len(p_offer):
+        raise ValueError(
+            f"Thresholds must have shape (H+1, 2), got {thresholds.shape}."
+        )
+    if np.any(thresholds < 1):
+        raise ValueError("Thresholds must be positive integers.")
+    expected_value = 1.0 / p_offer
+    for t in range(1, len(thresholds)):
+        continuation = -k + transition @ expected_value
+        tail = (1.0 - p_offer) ** (thresholds[t] - 1)
+        expected_value = (
+            tail * (thresholds[t] - 1 + 1.0 / p_offer) + (1.0 - tail) * continuation
+        )
+    return float(initial_z @ expected_value)
+
+
 def optimal_policy(solution: DPSolution) -> Callable[[State], int]:
     """Scalar policy(state) -> action accepting iff x reaches the threshold."""
 
