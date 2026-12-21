@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Environments
+.venv/
+
+# macOS
+.DS_Store
+
+# results/ and figures/ are tracked on purpose.
