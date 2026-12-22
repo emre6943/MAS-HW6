@@ -48,10 +48,17 @@ def solve(
     transition: NDArray[np.float64] = P_Z,
     p_offer: NDArray[np.float64] = P_OFFER,
     initial_z: NDArray[np.float64] = INITIAL_Z,
+    epsilon: float = 0.0,
 ) -> DPSolution:
-    """Backward induction from the deadline t = 0 up to t = horizon."""
+    """Backward induction from the deadline t = 0 up to t = horizon.
+
+    With epsilon > 0 this is the best epsilon-greedy policy: for t >= 1 the worse action
+    is taken with probability epsilon / 2, and the values include those slips.
+    """
     if horizon < 0:
         raise ValueError(f"Horizon must be non-negative, got {horizon}.")
+    if not 0.0 <= epsilon <= 1.0:
+        raise ValueError(f"Epsilon must lie in [0, 1], got {epsilon}.")
     n_regimes = len(p_offer)
     continuation = np.full((horizon + 1, n_regimes), -np.inf)
     thresholds = np.ones((horizon + 1, n_regimes), dtype=np.int64)
@@ -62,7 +69,9 @@ def solve(
         for z in range(n_regimes):
             c = float(continuation[t, z])
             thresholds[t, z] = max(1, math.ceil(c))
-            expected_value[t, z] = expected_max_geometric(float(p_offer[z]), c)
+            best = expected_max_geometric(float(p_offer[z]), c)
+            worst = 1.0 / p_offer[z] + c - best  # min(x, c) = x + c - max(x, c).
+            expected_value[t, z] = (1.0 - epsilon / 2) * best + epsilon / 2 * worst
     j_star = float(initial_z @ expected_value[horizon])
     return DPSolution(continuation, thresholds, expected_value, j_star)
 
@@ -97,7 +106,7 @@ def exact_threshold_value(
 
 
 def exact_table_value(
-    accept: NDArray[np.bool_],
+    accept: NDArray[np.bool_] | NDArray[np.float64],
     k: float = K,
     transition: NDArray[np.float64] = P_Z,
     p_offer: NDArray[np.float64] = P_OFFER,
@@ -105,12 +114,14 @@ def exact_table_value(
 ) -> float:
     """Exact J of a policy table accept[t, min(x, C + 1), z], which need not be a threshold.
 
+    Entries may also be acceptance probabilities, for a randomised policy.
+
     Offers 1..C have probability p q^(x-1). The overflow cell has probability q^C and,
     because the geometric is memoryless, mean offer C + 1/p.
     """
     if accept.ndim != 3 or accept.shape[2] != len(p_offer):
         raise ValueError(f"Table must have shape (H+1, C+2, 2), got {accept.shape}.")
-    if not accept[0, 1:].all():
+    if np.any(accept[0, 1:] != 1):
         raise ValueError("The policy must accept at the deadline.")
     cutoff = accept.shape[1] - 2
     x = np.arange(1, cutoff + 1)[:, None]
@@ -120,7 +131,7 @@ def exact_table_value(
     expected_value = 1.0 / p_offer
     for t in range(1, len(accept)):
         continuation = -k + transition @ expected_value
-        value = np.where(accept[t, 1:], offer, continuation)
+        value = accept[t, 1:] * offer + (1 - accept[t, 1:]) * continuation
         expected_value = (prob * value).sum(axis=0)
     return float(initial_z @ expected_value)
 

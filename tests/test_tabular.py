@@ -6,13 +6,14 @@ from stopping.dp import exact_table_value, exact_threshold_value, solve
 from stopping.env import OptimalStoppingEnv
 from stopping.evaluation import evaluate_policy, make_evaluation_paths
 from stopping.tabular import (
+    exploratory_table,
     constant_epsilon,
     epsilon_greedy,
     linear_epsilon,
     make_q_table,
     n_states,
     tabular_policy,
-    train_q_learning,
+    train,
 )
 
 
@@ -74,7 +75,7 @@ def test_updates_use_uncapped_reward_and_bootstrap(
     monkeypatch.setattr(OptimalStoppingEnv, "reset", lambda self: (H, 3, BEAR))
     monkeypatch.setattr(OptimalStoppingEnv, "step", lambda self, action: next(script))
     monkeypatch.setattr("stopping.tabular.epsilon_greedy", lambda *args: next(actions))
-    result = train_q_learning(
+    result = train(
         0,
         alpha=0.5,
         epsilon=constant_epsilon(),
@@ -88,8 +89,7 @@ def test_updates_use_uncapped_reward_and_bootstrap(
 
 def test_training_is_reproducible_and_beats_accepting_first() -> None:
     runs = [
-        train_q_learning(1, epsilon=constant_epsilon(), n_transitions=20_000)
-        for _ in range(2)
+        train(1, epsilon=constant_epsilon(), n_transitions=20_000) for _ in range(2)
     ]
     assert np.array_equal(runs[0].q, runs[1].q)
     assert runs[0].checkpoints[-1] == 20_000
@@ -97,3 +97,58 @@ def test_training_is_reproducible_and_beats_accepting_first() -> None:
         exact_table_value(runs[0].accept_tables[-1]) > 6.0
     )  # Accepting first gives 5.16.
     assert np.all(runs[0].q[0, :, :, WAIT] == -np.inf)
+
+
+def test_sarsa_bootstraps_from_the_action_it_executes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Accepting is worth 12 and waiting 8 in the next state; SARSA slips and waits."""
+    q0 = make_q_table(20, 0.0)
+    q0[9, 12, BULL] = [12.0, 8.0]
+    executed: list[int] = []
+    script = iter([((9, 12, BULL), -K, False), ((8, 1, BEAR), -K, False)])
+    actions = iter([WAIT, WAIT, ACCEPT])
+
+    def step(self: OptimalStoppingEnv, action: int) -> tuple:
+        executed.append(action)
+        return next(script)
+
+    monkeypatch.setattr(OptimalStoppingEnv, "reset", lambda self: (H, 5, BEAR))
+    monkeypatch.setattr(OptimalStoppingEnv, "step", step)
+    monkeypatch.setattr("stopping.tabular.make_q_table", lambda *args: q0)
+    monkeypatch.setattr("stopping.tabular.epsilon_greedy", lambda *args: next(actions))
+    result = train(
+        0,
+        algorithm="sarsa",
+        alpha=0.5,
+        epsilon=constant_epsilon(),
+        n_transitions=2,
+    )
+    assert result.q[H, 5, BEAR, WAIT] == pytest.approx(0.5 * (-K + 8.0))
+    assert result.q[9, 12, BULL, WAIT] == pytest.approx(8.0 + 0.5 * (-K + 0.0 - 8.0))
+    assert executed == [WAIT, WAIT]
+
+
+def test_epsilon_soft_solution() -> None:
+    soft = solve(epsilon=0.2)
+    table = exploratory_table(threshold_table(soft.thresholds, 20), 0.2)
+    assert exact_table_value(table) == pytest.approx(soft.j_star)
+    assert soft.j_star < J_OPT
+    # The unrestricted optimum is no better once it is deployed with the same slips.
+    optimal = exploratory_table(threshold_table(solve().thresholds, 20), 0.2)
+    assert exact_table_value(optimal) <= soft.j_star
+    assert np.all(soft.continuation[1:] <= solve().continuation[1:] + 1e-12)
+
+
+def test_exploratory_deployment_matches_simulation() -> None:
+    accept = threshold_table(solve().thresholds, 20)
+    q = make_q_table(20, 0.0)
+    q[..., ACCEPT] = accept
+    q[1:, :, :, WAIT] = 0.5
+    rng = np.random.default_rng(11)
+    result = evaluate_policy(
+        lambda state: epsilon_greedy(q, state, 0.2, rng),
+        make_evaluation_paths(20_000, seed=6),
+    )
+    exact = exact_table_value(exploratory_table(accept, 0.2))
+    assert abs(result["mean"] - exact) < 4 * result["se"]

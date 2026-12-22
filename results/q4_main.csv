@@ -1,0 +1,7 @@
+algorithm,schedule,n_transitions,n_seeds,greedy_test_mean,greedy_test_sd,greedy_exact_J,greedy_exact_J_sd,exploring_exact_J,exploring_exact_J_sd
+q_learning,constant 0.2,500000,5,11.1348,0.0205,11.2218,0.0319,8.7437,0.0194
+sarsa,constant 0.2,500000,5,10.6301,0.0744,10.7217,0.0707,8.7653,0.0258
+q_learning,constant 0.2,100000,10,11.0195,0.0352,11.1174,0.0283,8.5617,0.0467
+sarsa,constant 0.2,100000,10,10.8030,0.1159,10.8763,0.1050,8.7559,0.0248
+q_learning,linear 0.2 to 0.01,100000,10,11.0117,0.0494,11.0976,0.0388,8.6087,0.0530
+sarsa,linear 0.2 to 0.01,100000,10,10.9751,0.0407,11.0640,0.0542,8.6828,0.0248

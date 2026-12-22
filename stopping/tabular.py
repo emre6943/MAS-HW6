@@ -1,4 +1,4 @@
-"""Tabular Q-learning on the aggregated state (t, min(x, C + 1), z) (Question 3).
+"""Tabular Q-learning and SARSA on the state (t, min(x, C + 1), z) (Questions 3 and 4).
 
 Only the agent's view of the offer is capped: the simulator keeps drawing unbounded
 offers and accepting always pays the original x.
@@ -6,6 +6,7 @@ offers and accepting always pays the original x.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -16,6 +17,7 @@ from stopping.evaluation import BatchedPolicy
 
 QTable = NDArray[np.float64]  # Indexed [t, capped offer, z, action].
 Schedule = Callable[[float], float]  # Training progress in [0, 1] -> epsilon.
+Algorithm = Literal["q_learning", "sarsa"]
 
 
 def constant_epsilon(epsilon: float = 0.2) -> Schedule:
@@ -71,9 +73,10 @@ def greedy_accept_table(q: QTable) -> NDArray[np.bool_]:
     return q[..., ACCEPT] >= q[..., WAIT]
 
 
-def train_q_learning(
+def train(
     seed: int,
     *,
+    algorithm: Algorithm = "q_learning",
     cutoff: int = 20,
     alpha: float = 0.1,
     epsilon: Schedule,
@@ -81,7 +84,11 @@ def train_q_learning(
     n_transitions: int = 100_000,
     checkpoint_every: int = 2_000,
 ) -> TrainingResult:
-    """Learn from sampled rollouts started at t = H, for a fixed transition budget."""
+    """Learn from sampled rollouts started at t = H, for a fixed transition budget.
+
+    After a wait, Q-learning bootstraps from the best next action. SARSA draws the next
+    action from the current epsilon-greedy policy, bootstraps from it and executes it.
+    """
     if not 0.0 < alpha <= 1.0:
         raise ValueError(f"Step size must lie in (0, 1], got {alpha}.")
     env_seed, action_seed = np.random.SeedSequence(seed).spawn(2)
@@ -94,14 +101,25 @@ def train_q_learning(
     checkpoints = [0]
     accept_tables = [greedy_accept_table(q)]
     state = env.reset()
+    next_action: int | None = None  # SARSA: already drawn for `state`.
     for step in range(n_transitions):
         t, x, z = state
-        action = epsilon_greedy(q, state, epsilon(step / n_transitions), rng)
+        if next_action is None:
+            action = epsilon_greedy(q, state, epsilon(step / n_transitions), rng)
+        else:
+            action = next_action
+            next_action = None
         next_state, reward, done = env.step(action)
         target = reward
         if next_state is not None:
             t_next, x_next, z_next = next_state
-            target += GAMMA * q[t_next, min(x_next, cutoff + 1), z_next].max()
+            next_values = q[t_next, min(x_next, cutoff + 1), z_next]
+            if algorithm == "sarsa":
+                progress = (step + 1) / n_transitions
+                next_action = epsilon_greedy(q, next_state, epsilon(progress), rng)
+                target += GAMMA * next_values[next_action]
+            else:
+                target += GAMMA * next_values.max()
         index = (t, min(x, cutoff + 1), z, action)
         q[index] += alpha * (target - q[index])
         visits[index] += 1
@@ -110,6 +128,13 @@ def train_q_learning(
             checkpoints.append(step + 1)
             accept_tables.append(greedy_accept_table(q))
     return TrainingResult(q, visits, np.array(checkpoints), np.array(accept_tables))
+
+
+def exploratory_table(accept: NDArray[np.bool_], epsilon: float) -> NDArray[np.float64]:
+    """Acceptance probabilities when the greedy policy is deployed epsilon-greedily."""
+    probability = (1.0 - epsilon) * accept + epsilon / 2
+    probability[0] = 1.0
+    return probability
 
 
 def tabular_policy(accept: NDArray[np.bool_]) -> BatchedPolicy:

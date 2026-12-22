@@ -27,7 +27,7 @@ from stopping.tabular import (
     linear_epsilon,
     n_states,
     tabular_policy,
-    train_q_learning,
+    train,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +66,7 @@ class RunSummary:
 
 def run(job: tuple[Config, int]) -> RunSummary:
     config, seed = job
-    result = train_q_learning(
+    result = train(
         seed,
         cutoff=config.cutoff,
         alpha=config.alpha,
