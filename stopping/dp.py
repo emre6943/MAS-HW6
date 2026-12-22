@@ -96,6 +96,35 @@ def exact_threshold_value(
     return float(initial_z @ expected_value)
 
 
+def exact_table_value(
+    accept: NDArray[np.bool_],
+    k: float = K,
+    transition: NDArray[np.float64] = P_Z,
+    p_offer: NDArray[np.float64] = P_OFFER,
+    initial_z: NDArray[np.float64] = INITIAL_Z,
+) -> float:
+    """Exact J of a policy table accept[t, min(x, C + 1), z], which need not be a threshold.
+
+    Offers 1..C have probability p q^(x-1). The overflow cell has probability q^C and,
+    because the geometric is memoryless, mean offer C + 1/p.
+    """
+    if accept.ndim != 3 or accept.shape[2] != len(p_offer):
+        raise ValueError(f"Table must have shape (H+1, C+2, 2), got {accept.shape}.")
+    if not accept[0, 1:].all():
+        raise ValueError("The policy must accept at the deadline.")
+    cutoff = accept.shape[1] - 2
+    x = np.arange(1, cutoff + 1)[:, None]
+    overflow = (1.0 - p_offer) ** cutoff
+    prob = np.vstack((p_offer * (1.0 - p_offer) ** (x - 1), overflow))
+    offer = np.vstack((np.repeat(x, len(p_offer), axis=1), cutoff + 1.0 / p_offer))
+    expected_value = 1.0 / p_offer
+    for t in range(1, len(accept)):
+        continuation = -k + transition @ expected_value
+        value = np.where(accept[t, 1:], offer, continuation)
+        expected_value = (prob * value).sum(axis=0)
+    return float(initial_z @ expected_value)
+
+
 def optimal_policy(solution: DPSolution) -> Callable[[State], int]:
     """Scalar policy(state) -> action accepting iff x reaches the threshold."""
 

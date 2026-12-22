@@ -14,9 +14,11 @@ costs `k = 0.3`.
 | `stopping/evaluation.py` | Common-random-number evaluation paths and `evaluate_policy` |
 | `stopping/dp.py` | Exact backward induction, optimal thresholds, DP-optimal policy |
 | `stopping/policies.py` | Handcrafted time-independent threshold rules and the grid search |
+| `stopping/tabular.py` | Tabular Q-learning with an offer cutoff, exploration schedules |
 | `scripts/q1_optimum.py` | Question 1: thresholds table, CSV, figure, Monte Carlo check |
 | `scripts/q2_handcrafted.py` | Question 2: tune regime thresholds, compare rules with the optimum |
-| `tests/` | Simulator, evaluation and DP tests |
+| `scripts/q3_q_learning.py` | Question 3: step size, exploration, optimistic initialisation, cutoff |
+| `tests/` | Simulator, evaluation, DP, policy and learner tests |
 | `results/`, `figures/` | Generated outputs |
 
 Validation paths use seed 2026 (4,000 episodes) and test paths seed 2027
@@ -31,8 +33,11 @@ uv sync
 uv run pytest
 uv run python scripts/q1_optimum.py
 uv run python scripts/q2_handcrafted.py
+uv run python scripts/q3_q_learning.py  # about 35 s, trains in parallel
 ```
 
 `scripts/q1_optimum.py` writes `results/q1_thresholds.csv` and
 `figures/q1_thresholds.{pdf,png}`; `scripts/q2_handcrafted.py` writes
-`results/q2_policies.csv` and `figures/q2_grid.{pdf,png}`.
+`results/q2_policies.csv` and `figures/q2_grid.{pdf,png}`;
+`scripts/q3_q_learning.py` writes `results/q3_{alpha,main,cutoff}.csv` and
+`figures/q3_{learning_curves,policy}.{pdf,png}`.

@@ -1,0 +1,123 @@
+"""Tabular Q-learning on the aggregated state (t, min(x, C + 1), z) (Question 3).
+
+Only the agent's view of the offer is capped: the simulator keeps drawing unbounded
+offers and accepting always pays the original x.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from stopping.config import ACCEPT, GAMMA, WAIT, H, State
+from stopping.env import OptimalStoppingEnv
+from stopping.evaluation import BatchedPolicy
+
+QTable = NDArray[np.float64]  # Indexed [t, capped offer, z, action].
+Schedule = Callable[[float], float]  # Training progress in [0, 1] -> epsilon.
+
+
+def constant_epsilon(epsilon: float = 0.2) -> Schedule:
+    return lambda progress: epsilon
+
+
+def linear_epsilon(start: float = 0.2, end: float = 0.01) -> Schedule:
+    return lambda progress: start + (end - start) * progress
+
+
+def make_q_table(cutoff: int, initial_value: float) -> QTable:
+    """Constant table; waiting at t = 0 is infeasible and stays at -inf.
+
+    Offer index 0 is unused, so the table can be indexed by the offer itself.
+    """
+    if cutoff < 1:
+        raise ValueError(f"Cutoff must be a positive integer, got {cutoff}.")
+    q = np.full((H + 1, cutoff + 2, 2, 2), float(initial_value))
+    q[0, :, :, WAIT] = -np.inf
+    return q
+
+
+def n_states(cutoff: int) -> int:
+    """Rows of the Q-table: remaining waits x represented offers x regimes."""
+    return (H + 1) * (cutoff + 1) * 2
+
+
+def epsilon_greedy(
+    q: QTable, state: State, epsilon: float, rng: np.random.Generator
+) -> int:
+    """Sample a feasible action from the epsilon-greedy policy; ties are random."""
+    t, x, z = state
+    if t == 0:
+        return ACCEPT
+    if rng.random() < epsilon:
+        return int(rng.integers(2))
+    accept, wait = q[t, min(x, q.shape[1] - 1), z]
+    if accept == wait:
+        return int(rng.integers(2))
+    return ACCEPT if accept > wait else WAIT
+
+
+@dataclass(frozen=True)
+class TrainingResult:
+    q: QTable
+    visits: NDArray[np.int64]  # Update counts, same shape as q.
+    checkpoints: NDArray[np.int64]  # Transitions seen at each snapshot.
+    accept_tables: NDArray[np.bool_]  # Greedy policy per snapshot.
+
+
+def greedy_accept_table(q: QTable) -> NDArray[np.bool_]:
+    """Greedy policy as accept[t, capped offer, z]; ties accept."""
+    return q[..., ACCEPT] >= q[..., WAIT]
+
+
+def train_q_learning(
+    seed: int,
+    *,
+    cutoff: int = 20,
+    alpha: float = 0.1,
+    epsilon: Schedule,
+    initial_value: float = 0.0,
+    n_transitions: int = 100_000,
+    checkpoint_every: int = 2_000,
+) -> TrainingResult:
+    """Learn from sampled rollouts started at t = H, for a fixed transition budget."""
+    if not 0.0 < alpha <= 1.0:
+        raise ValueError(f"Step size must lie in (0, 1], got {alpha}.")
+    env_seed, action_seed = np.random.SeedSequence(seed).spawn(2)
+    env = OptimalStoppingEnv()
+    env.rng = np.random.default_rng(env_seed)
+    rng = np.random.default_rng(action_seed)
+
+    q = make_q_table(cutoff, initial_value)
+    visits = np.zeros(q.shape, dtype=np.int64)
+    checkpoints = [0]
+    accept_tables = [greedy_accept_table(q)]
+    state = env.reset()
+    for step in range(n_transitions):
+        t, x, z = state
+        action = epsilon_greedy(q, state, epsilon(step / n_transitions), rng)
+        next_state, reward, done = env.step(action)
+        target = reward
+        if next_state is not None:
+            t_next, x_next, z_next = next_state
+            target += GAMMA * q[t_next, min(x_next, cutoff + 1), z_next].max()
+        index = (t, min(x, cutoff + 1), z, action)
+        q[index] += alpha * (target - q[index])
+        visits[index] += 1
+        state = env.reset() if done or next_state is None else next_state
+        if (step + 1) % checkpoint_every == 0 or step + 1 == n_transitions:
+            checkpoints.append(step + 1)
+            accept_tables.append(greedy_accept_table(q))
+    return TrainingResult(q, visits, np.array(checkpoints), np.array(accept_tables))
+
+
+def tabular_policy(accept: NDArray[np.bool_]) -> BatchedPolicy:
+    """Batched policy that looks actions up in accept[t, capped offer, z]."""
+
+    def policy(states: NDArray[np.int64]) -> NDArray[np.int64]:
+        t, x, z = states[:, 0], states[:, 1], states[:, 2]
+        capped = np.minimum(x, accept.shape[1] - 1)
+        return np.where(accept[t, capped, z], ACCEPT, WAIT)
+
+    return policy
