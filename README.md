@@ -21,6 +21,7 @@ costs `k = 0.3`.
 | `scripts/q3_q_learning.py` | Question 3: step size, exploration, optimistic initialisation, cutoff |
 | `scripts/q4_sarsa.py` | Question 4: SARSA against Q-learning, greedy and exploring deployment |
 | `scripts/q5_dqn.py` | Question 5: DQN against the tabular learners, network sizes |
+| `notebooks/hw6.ipynb` | All questions in one notebook: short live runs plus the saved results |
 | `tests/` | Simulator, evaluation, DP, policy, tabular and DQN tests |
 | `results/`, `figures/` | Generated outputs |
 
@@ -39,6 +40,7 @@ uv run python scripts/q2_handcrafted.py
 uv run python scripts/q3_q_learning.py  # about 35 s, trains in parallel
 uv run python scripts/q4_sarsa.py  # 1 to 2 min, trains in parallel
 uv run python scripts/q5_dqn.py  # about 5 min, trains in parallel
+uv run jupyter lab notebooks/hw6.ipynb  # about 1 min to run all cells
 ```
 
 `scripts/q1_optimum.py` writes `results/q1_thresholds.csv` and

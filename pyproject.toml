@@ -13,6 +13,8 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "black>=24.0",
+    "jupyterlab>=4",
+    "nbconvert>=7",
 ]
 
 [build-system]
