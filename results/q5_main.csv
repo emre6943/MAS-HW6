@@ -1,0 +1,9 @@
+method,schedule,n_seeds,learned_values,test_mean,test_sd,exact_J,exact_J_sd,exact_gap,cpu_seconds
+dqn,linear 0.2 to 0.01,10,1282,11.2049,0.0056,11.3016,0.0037,0.0064,26.7
+q_learning_replay,linear 0.2 to 0.01,10,882,11.1550,0.0213,11.2408,0.0166,0.0672,3.7
+q_learning,linear 0.2 to 0.01,10,882,11.0117,0.0494,11.0976,0.0388,0.2104,0.8
+sarsa,linear 0.2 to 0.01,10,882,10.9751,0.0407,11.0640,0.0542,0.2440,0.7
+dqn,constant 0.2,10,1282,11.2020,0.0090,11.2983,0.0068,0.0097,36.6
+q_learning_replay,constant 0.2,10,882,11.1199,0.0298,11.2149,0.0251,0.0931,3.8
+q_learning,constant 0.2,10,882,11.0195,0.0352,11.1174,0.0283,0.1906,0.7
+sarsa,constant 0.2,10,882,10.8030,0.1159,10.8763,0.1050,0.4317,0.7

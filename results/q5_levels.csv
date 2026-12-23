@@ -1,0 +1,25 @@
+method,schedule,level,transitions,cpu_seconds
+dqn,constant 0.2,11.0573,5000,1.8
+dqn,constant 0.2,11.2,6000,2.2
+dqn,constant 0.2,11.29,36000,13.2
+dqn,linear 0.2 to 0.01,11.0573,5000,1.3
+dqn,linear 0.2 to 0.01,11.2,6000,1.6
+dqn,linear 0.2 to 0.01,11.29,27000,7.2
+q_learning_replay,constant 0.2,11.0573,17000,0.6
+q_learning_replay,constant 0.2,11.2,86000,3.2
+q_learning_replay,constant 0.2,11.29,never,
+q_learning_replay,linear 0.2 to 0.01,11.0573,15000,0.6
+q_learning_replay,linear 0.2 to 0.01,11.2,42000,1.5
+q_learning_replay,linear 0.2 to 0.01,11.29,never,
+q_learning,constant 0.2,11.0573,89000,0.6
+q_learning,constant 0.2,11.2,never,
+q_learning,constant 0.2,11.29,never,
+q_learning,linear 0.2 to 0.01,11.0573,91000,0.7
+q_learning,linear 0.2 to 0.01,11.2,never,
+q_learning,linear 0.2 to 0.01,11.29,never,
+sarsa,constant 0.2,11.0573,never,
+sarsa,constant 0.2,11.2,never,
+sarsa,constant 0.2,11.29,never,
+sarsa,linear 0.2 to 0.01,11.0573,98000,0.7
+sarsa,linear 0.2 to 0.01,11.2,never,
+sarsa,linear 0.2 to 0.01,11.29,never,
