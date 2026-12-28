@@ -6,9 +6,10 @@ from stopping.dp import exact_table_value, exact_threshold_value, solve
 from stopping.env import OptimalStoppingEnv
 from stopping.evaluation import evaluate_policy, make_evaluation_paths
 from stopping.tabular import (
-    exploratory_table,
     constant_epsilon,
     epsilon_greedy,
+    exploratory_table,
+    linear_alpha,
     linear_epsilon,
     make_q_table,
     n_states,
@@ -152,3 +153,21 @@ def test_exploratory_deployment_matches_simulation() -> None:
     )
     exact = exact_table_value(exploratory_table(accept, 0.2))
     assert abs(result["mean"] - exact) < 4 * result["se"]
+
+
+def test_step_size_schedule() -> None:
+    def q_table(alpha) -> np.ndarray:
+        return train(
+            0,
+            alpha=alpha,
+            epsilon=constant_epsilon(0.2),
+            initial_value=20.0,
+            n_transitions=2_000,
+        ).q
+
+    assert linear_alpha()(0.0) == pytest.approx(0.1)
+    assert linear_alpha()(1.0) == pytest.approx(0.005)
+    assert np.array_equal(q_table(0.1), q_table(lambda progress: 0.1))
+    assert not np.array_equal(q_table(0.1), q_table(linear_alpha()))
+    with pytest.raises(ValueError):
+        q_table(linear_alpha(0.1, 0.0))

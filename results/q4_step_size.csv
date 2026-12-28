@@ -1,0 +1,6 @@
+algorithm,alpha,n_seeds,greedy_exact_J,greedy_exact_J_sd
+q_learning,constant 0.1,5,11.2218,0.0319
+q_learning,linear 0.1 to 0.005,5,11.2814,0.0073
+sarsa,constant 0.1,5,10.7217,0.0707
+sarsa,linear 0.1 to 0.005,5,10.9626,0.0281
+exact epsilon = 0.2 values,none,0,11.1089,

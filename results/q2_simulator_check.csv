@@ -1,0 +1,6 @@
+quantity,simulated,expected
+waits,100000.0000,100000.0000
+Pr(bear to bull),0.0991,0.1000
+Pr(bull to bear),0.1497,0.1500
+mean offer bear,3.7922,3.8000
+mean offer bull,7.1675,7.2000

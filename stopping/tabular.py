@@ -16,7 +16,7 @@ from stopping.env import OptimalStoppingEnv
 from stopping.evaluation import BatchedPolicy
 
 QTable = NDArray[np.float64]  # Indexed [t, capped offer, z, action].
-Schedule = Callable[[float], float]  # Training progress in [0, 1] -> epsilon.
+Schedule = Callable[[float], float]  # Training progress in [0, 1] -> epsilon or alpha.
 Algorithm = Literal["q_learning", "sarsa"]
 
 
@@ -25,6 +25,10 @@ def constant_epsilon(epsilon: float = 0.2) -> Schedule:
 
 
 def linear_epsilon(start: float = 0.2, end: float = 0.01) -> Schedule:
+    return lambda progress: start + (end - start) * progress
+
+
+def linear_alpha(start: float = 0.1, end: float = 0.005) -> Schedule:
     return lambda progress: start + (end - start) * progress
 
 
@@ -78,7 +82,7 @@ def train(
     *,
     algorithm: Algorithm = "q_learning",
     cutoff: int = 20,
-    alpha: float = 0.1,
+    alpha: float | Schedule = 0.1,
     epsilon: Schedule,
     initial_value: float = 0.0,
     n_transitions: int = 100_000,
@@ -89,8 +93,10 @@ def train(
     After a wait, Q-learning bootstraps from the best next action. SARSA draws the next
     action from the current epsilon-greedy policy, bootstraps from it and executes it.
     """
-    if not 0.0 < alpha <= 1.0:
-        raise ValueError(f"Step size must lie in (0, 1], got {alpha}.")
+    step_size = alpha if callable(alpha) else lambda progress: alpha
+    for size in (step_size(0.0), step_size(1.0)):
+        if not 0.0 < size <= 1.0:
+            raise ValueError(f"Step size must lie in (0, 1], got {size}.")
     env_seed, action_seed = np.random.SeedSequence(seed).spawn(2)
     env = OptimalStoppingEnv()
     env.rng = np.random.default_rng(env_seed)
@@ -121,7 +127,7 @@ def train(
             else:
                 target += GAMMA * next_values.max()
         index = (t, min(x, cutoff + 1), z, action)
-        q[index] += alpha * (target - q[index])
+        q[index] += step_size(step / n_transitions) * (target - q[index])
         visits[index] += 1
         state = env.reset() if done or next_state is None else next_state
         if (step + 1) % checkpoint_every == 0 or step + 1 == n_transitions:

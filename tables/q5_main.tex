@@ -1,0 +1,9 @@
+\begin{tabular}{@{}lccccc@{}}\toprule
+Method & Exact $J$ & $\widehat{J}$ & Gap to $J^*$ & Above (iii) from & CPU per run\\\midrule
+Optimum $J^*$ & 11.308 & 11.21 & 0 & -- & --\\
+DQN & $11.302\pm0.004$ & 11.20 & 0.006 & 5{,}000 & 27 s\\
+Q-learning + replay & $11.241\pm0.017$ & 11.16 & 0.067 & 15{,}000 & 4 s\\
+Q-learning & $11.098\pm0.039$ & 11.01 & 0.210 & 91{,}000 & 0.8 s\\
+SARSA & $11.064\pm0.054$ & 10.98 & 0.244 & 98{,}000 & 0.7 s\\
+Handcrafted rule (iii) & 11.057 & 11.00 & 0.251 & -- & --\\\bottomrule
+\end{tabular}
